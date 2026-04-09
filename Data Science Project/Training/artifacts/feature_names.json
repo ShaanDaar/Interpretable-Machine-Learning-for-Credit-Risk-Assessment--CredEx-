@@ -1,0 +1,21 @@
+{
+  "features": [
+    "loan_amnt",
+    "annual_inc",
+    "dti",
+    "delinq_2yrs",
+    "inq_last_6mths",
+    "revol_util",
+    "total_acc",
+    "loan_to_income",
+    "has_delinq",
+    "high_revol_util",
+    "inq_pressure",
+    "term",
+    "emp_length",
+    "home_ownership",
+    "purpose",
+    "addr_state"
+  ],
+  "target": "loan_status"
+}

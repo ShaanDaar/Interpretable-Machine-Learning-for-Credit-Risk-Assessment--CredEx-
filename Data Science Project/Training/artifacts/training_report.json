@@ -1,0 +1,147 @@
+{
+  "dataset": {
+    "rows": 100000,
+    "features": 16,
+    "target_balance": {
+      "1": 50000,
+      "0": 50000
+    }
+  },
+  "splits": {
+    "train": 69997,
+    "val": 15003,
+    "test": 15000
+  },
+  "threshold": 0.3344140303793127,
+  "primary_val": {
+    "model": "HistGB (val)",
+    "roc_auc": 0.684,
+    "accuracy": 0.5839,
+    "f1": 0.6868,
+    "precision": 0.5507,
+    "recall": 0.9123,
+    "threshold": 0.3344
+  },
+  "primary_test": {
+    "model": "HistGB (test)",
+    "roc_auc": 0.679,
+    "accuracy": 0.5781,
+    "f1": 0.6832,
+    "precision": 0.5469,
+    "recall": 0.9099,
+    "threshold": 0.3344
+  },
+  "baseline_val": {
+    "model": "LogReg (val)",
+    "roc_auc": 0.6756,
+    "accuracy": 0.6256,
+    "f1": 0.6114,
+    "precision": 0.6355,
+    "recall": 0.5891,
+    "threshold": 0.5
+  },
+  "baseline_test": {
+    "model": "LogReg (test)",
+    "roc_auc": 0.6757,
+    "accuracy": 0.6246,
+    "f1": 0.6125,
+    "precision": 0.6329,
+    "recall": 0.5933,
+    "threshold": 0.5
+  },
+  "cv": {
+    "cv_auc_mean": 0.6843,
+    "cv_auc_std": 0.0036,
+    "cv_scores": [
+      0.6897,
+      0.6804,
+      0.6834,
+      0.6871,
+      0.6808
+    ]
+  },
+  "feature_importances": [
+    {
+      "feature": "term",
+      "importance": 0.067759
+    },
+    {
+      "feature": "loan_to_income",
+      "importance": 0.013278
+    },
+    {
+      "feature": "inq_pressure",
+      "importance": 0.011843
+    },
+    {
+      "feature": "purpose",
+      "importance": 0.009967
+    },
+    {
+      "feature": "home_ownership",
+      "importance": 0.009738
+    },
+    {
+      "feature": "dti",
+      "importance": 0.005675
+    },
+    {
+      "feature": "addr_state",
+      "importance": 0.003077
+    },
+    {
+      "feature": "delinq_2yrs",
+      "importance": 0.002289
+    },
+    {
+      "feature": "emp_length",
+      "importance": 0.002278
+    },
+    {
+      "feature": "loan_amnt",
+      "importance": 0.002059
+    },
+    {
+      "feature": "annual_inc",
+      "importance": 0.000815
+    },
+    {
+      "feature": "total_acc",
+      "importance": 0.000434
+    },
+    {
+      "feature": "has_delinq",
+      "importance": 0.0
+    },
+    {
+      "feature": "high_revol_util",
+      "importance": 0.0
+    },
+    {
+      "feature": "revol_util",
+      "importance": -0.000387
+    },
+    {
+      "feature": "inq_last_6mths",
+      "importance": -0.000715
+    }
+  ],
+  "feature_names": [
+    "loan_amnt",
+    "annual_inc",
+    "dti",
+    "delinq_2yrs",
+    "inq_last_6mths",
+    "revol_util",
+    "total_acc",
+    "loan_to_income",
+    "has_delinq",
+    "high_revol_util",
+    "inq_pressure",
+    "term",
+    "emp_length",
+    "home_ownership",
+    "purpose",
+    "addr_state"
+  ]
+}

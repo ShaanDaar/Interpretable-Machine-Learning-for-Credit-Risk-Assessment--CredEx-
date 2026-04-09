@@ -1,0 +1,35 @@
+{
+  "applicant_name": "James Martinez\nDate",
+  "features": {
+    "loan_amnt": 25000.0,
+    "term": "60 months",
+    "purpose": "debt_consolidation",
+    "home_ownership": "MORTGAGE",
+    "addr_state": "FL",
+    "annual_inc": 125000.0,
+    "emp_length": "6 years",
+    "dti": 12.86,
+    "delinq_2yrs": 0.0,
+    "inq_last_6mths": 0.0,
+    "revol_util": 64.1,
+    "total_acc": 17.0
+  },
+  "confidence_report": {
+    "loan_amnt": 1.0,
+    "term": 1.0,
+    "purpose": 1.0,
+    "home_ownership": 1.0,
+    "addr_state": 1.0,
+    "annual_inc": 1.0,
+    "emp_length": 1.0,
+    "dti": 1.0,
+    "delinq_2yrs": 1.0,
+    "inq_last_6mths": 1.0,
+    "revol_util": 1.0,
+    "total_acc": 1.0
+  },
+  "missing_features": [],
+  "warnings": [
+    "term: '60' not in allowed choices ['36 months', '60 months']"
+  ]
+}
