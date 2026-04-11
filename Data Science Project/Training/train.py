@@ -43,7 +43,7 @@ from sklearn.metrics          import (
 # ── Constants ──────────────────────────────────────────────────────────────────
 
 TARGET   = "loan_status"
-CSV_PATH = "Dataset\lendingclub_100k_project_subset.csv"
+CSV_PATH = r"Dataset\lendingclub_100k_project_subset.csv"
 
 # Exact column order the model and extractor agree on
 NUMERIC_FEATURES = [
@@ -249,7 +249,7 @@ def get_feature_importances(model, X_test, y_test, feature_names: list) -> list:
 
 def serialize_artifacts(primary, baseline, preprocessor,
                          feature_names, threshold, report, out_dir):
-    print(f"\n[6/6] Serializing artifacts → {out_dir}/")
+    print(f"\n[6/6] Serializing artifacts -> {out_dir}/")
     os.makedirs(out_dir, exist_ok=True)
 
     joblib.dump(primary,      os.path.join(out_dir, "model.pkl"))
@@ -320,15 +320,15 @@ def run(csv_path: str, artifacts_dir: str):
     metrics_base_val     = evaluate(baseline, X_val_t,  y_val,  "LogReg (val)",  0.5)
     metrics_base_test    = evaluate(baseline, X_test_t, y_test, "LogReg (test)", 0.5)
 
-    print("\n  ── Primary model (HistGradientBoosting) ──")
+    print("\n  -- Primary model (HistGradientBoosting) --")
     for k, v in metrics_primary_test.items():
         print(f"      {k:<12}: {v}")
 
-    print("\n  ── Baseline model (Logistic Regression) ──")
+    print("\n  -- Baseline model (Logistic Regression) --")
     for k, v in metrics_base_test.items():
         print(f"      {k:<12}: {v}")
 
-    print("\n  ── 5-fold CV (primary, full dataset) ──")
+    print("\n  -- 5-fold CV (primary, full dataset) --")
     X_all_t = preprocessor.transform(X)
     cv_results = cross_validate(primary, X_all_t, y)
     print(f"      AUC  {cv_results['cv_auc_mean']:.4f} ± {cv_results['cv_auc_std']:.4f}")
@@ -336,9 +336,9 @@ def run(csv_path: str, artifacts_dir: str):
 
     # Feature importances
     imps = get_feature_importances(primary, X_test_t, y_test, feature_names)
-    print("\n  ── Top 10 feature importances ──")
+    print("\n  -- Top 10 feature importances --")
     for item in imps[:10]:
-        bar = "█" * int(item["importance"] * 200)
+        bar = "#" * int(item["importance"] * 200)
         print(f"      {item['feature']:<22} {item['importance']:.4f}  {bar}")
 
     # Assemble report

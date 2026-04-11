@@ -291,11 +291,13 @@ class LoanApplicationExtractor(BaseExtractor):
 
             if feature == "purpose" and res.value:
                 res.value = res.value.lower().replace(" ", "_").strip()
+                res.warning = _validate(feature, res.value)
 
             if feature == "term" and res.value:
                 v = str(res.value).strip()
                 if not v.endswith("months"):
                     res.value = f"{v} months"
+                res.warning = _validate(feature, res.value)
 
             results.append(res)
         return results, name
@@ -311,8 +313,8 @@ class PayStubExtractor(BaseExtractor):
             r"Yearly\s+(?:Gross\s+)?(?:Income|Salary)[:\s]*\$?([\d,]+(?:\.\d{2})?)",
         ],
         "emp_length": [
-            r"Length\s+of\s+Employment[:\s]*([<\d+]+\s+years?)",
-            r"Tenure[:\s]*([<\d+]+\s+years?)",
+            r"Length\s+of\s+Employment[:\s]*([<\d+ ]+years?)",
+            r"Tenure[:\s]*([<\d+ ]+years?)",
             r"Employed\s+Since[:\s]*.+?\((\d+\+?\s+years?)\)",
         ],
     }
