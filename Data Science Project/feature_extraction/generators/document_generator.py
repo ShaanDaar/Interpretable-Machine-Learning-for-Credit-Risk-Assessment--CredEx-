@@ -481,19 +481,49 @@ def generate_all_docs(features: dict,
 
 # ── Standalone entry point ─────────────────────────────────────────────────────
 
-_SAMPLE_FEATURES = {
-    "loan_amnt":      25000.0,
-    "term":           "60 months",
-    "emp_length":     "6 years",
-    "home_ownership": "MORTGAGE",
-    "annual_inc":     125000.0,
-    "purpose":        "debt_consolidation",
-    "addr_state":     "FL",
-    "dti":            12.86,
-    "delinq_2yrs":    0.0,
-    "inq_last_6mths": 0.0,
-    "revol_util":     64.1,
-    "total_acc":      17.0,
+_PROFILES = {
+    "low_risk": {
+        "loan_amnt":      10000.0,
+        "term":           "36 months",
+        "emp_length":     "10+ years",
+        "home_ownership": "MORTGAGE",
+        "annual_inc":     150000.0,
+        "purpose":        "home_improvement",
+        "addr_state":     "WA",
+        "dti":            8.5,
+        "delinq_2yrs":    0.0,
+        "inq_last_6mths": 0.0,
+        "revol_util":     15.2,
+        "total_acc":      24.0,
+    },
+    "medium_risk": {
+        "loan_amnt":      25000.0,
+        "term":           "60 months",
+        "emp_length":     "4 years",
+        "home_ownership": "RENT",
+        "annual_inc":     85000.0,
+        "purpose":        "debt_consolidation",
+        "addr_state":     "TX",
+        "dti":            18.5,
+        "delinq_2yrs":    0.0,
+        "inq_last_6mths": 1.0,
+        "revol_util":     55.1,
+        "total_acc":      15.0,
+    },
+    "high_risk": {
+        "loan_amnt":      35000.0,
+        "term":           "60 months",
+        "emp_length":     "1 year",
+        "home_ownership": "RENT",
+        "annual_inc":     45000.0,
+        "purpose":        "credit_card",
+        "addr_state":     "FL",
+        "dti":            34.2,
+        "delinq_2yrs":    2.0,
+        "inq_last_6mths": 5.0,
+        "revol_util":     89.5,
+        "total_acc":      8.0,
+    }
 }
 
 def _load_from_csv(csv_path, row_idx):
@@ -502,6 +532,25 @@ def _load_from_csv(csv_path, row_idx):
     row = df.iloc[row_idx].to_dict()
     row.pop("loan_status", None)
     return row
+
+def _generate_random_profile():
+    # 50% chance of generating a statistically "healthy" profile
+    is_healthy = random.random() < 0.5 
+    
+    return {
+        "loan_amnt":      round(random.uniform(500, 25000) if is_healthy else random.uniform(15000, 40000), 2),
+        "term":           "36 months" if is_healthy else random.choices(["36 months", "60 months"], weights=[0.85, 0.15])[0],
+        "emp_length":     random.choice(["< 1 year", "1 year", "2 years", "3 years", "4 years", "5 years", "6 years", "7 years", "8 years", "9 years", "10+ years"]),
+        "home_ownership": random.choice(["MORTGAGE", "OWN", "RENT"] if is_healthy else ["RENT", "OTHER"]),
+        "annual_inc":     round(random.uniform(65000, 250000) if is_healthy else random.uniform(20000, 65000), 2),
+        "purpose":        random.choice(["debt_consolidation", "credit_card", "home_improvement", "major_purchase", "small_business", "medical", "car", "house", "renewable_energy", "other"]),
+        "addr_state":     random.choice(["CA", "NY", "FL", "TX", "WA", "IL", "PA", "OH", "GA", "NC"]),
+        "dti":            round(random.uniform(5.0, 18.0) if is_healthy else random.uniform(22.0, 40.0), 2),
+        "delinq_2yrs":    float(random.choices([0, 1], weights=[0.9, 0.1])[0] if is_healthy else random.randint(1, 5)),
+        "inq_last_6mths": float(random.choices([0, 1], weights=[0.8, 0.2])[0] if is_healthy else random.randint(1, 5)),
+        "revol_util":     round(random.uniform(5.0, 35.0) if is_healthy else random.uniform(65.0, 100.0), 2),
+        "total_acc":      float(random.randint(15, 35) if is_healthy else random.randint(5, 15)),
+    }
 
 
 if __name__ == "__main__":
@@ -514,6 +563,8 @@ if __name__ == "__main__":
                         help="Row index from CSV (default: 0).")
     parser.add_argument("--out",  default="./generated_docs",
                         help="Root output directory (default: ./generated_docs).")
+    parser.add_argument("--profile", choices=["low_risk", "medium_risk", "high_risk", "random"], default="random",
+                        help="Which risk profile to use if no CSV is provided (default: random).")
     parser.add_argument("--reset-counter", action="store_true",
                         help="Reset run counter to 0 then exit.")
     args = parser.parse_args()
@@ -526,8 +577,12 @@ if __name__ == "__main__":
         features = _load_from_csv(args.csv, args.row)
         source   = f"CSV row {args.row}  ({args.csv})"
     else:
-        features = _SAMPLE_FEATURES
-        source   = "built-in sample features"
+        if args.profile == "random":
+            features = _generate_random_profile()
+            source   = "truly random generated features"
+        else:
+            features = _PROFILES[args.profile]
+            source   = f"built-in sample features ({args.profile})"
 
     print(f"\n  Source  : {source}")
     paths = generate_all_docs(features, out_dir=args.out)

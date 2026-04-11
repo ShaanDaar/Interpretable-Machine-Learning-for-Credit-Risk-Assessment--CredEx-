@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import {
   BrainCircuit, LineChart, Eye, Scale, ArrowRight, CheckCircle2, FileSearch,
   AlertTriangle, Lightbulb, Mail, Phone, MapPin, PieChart, ArrowLeft, Lock,
@@ -365,14 +365,13 @@ function RegisterPage({ navigate }) {
     e.preventDefault();
     setLoading(true); setError('');
     try {
-      const res = await fetch(`${API.replace('/api', '')}/api/register`, {
+      const res = await fetch(`${API}/auth/register`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(form)
       });
       if (!res.ok) throw new Error((await res.json()).detail || 'Registration failed');
       navigate('login');
     } catch (err) {
-      // Backend may not have register — allow proceeding for demo
-      navigate('login');
+      setError(err.message || "Registration failed due to a server error.");
     } finally { setLoading(false); }
   }
 
@@ -433,14 +432,17 @@ function LoginPage({ navigate, onLogin }) {
     e.preventDefault();
     setLoading(true); setError('');
     try {
-      // Check health first; backend auth is not implemented so we proceed on any response
-      await fetch(`${API.replace('/api', '')}/health`);
+      const res = await fetch(`${API}/auth/login`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(form)
+      });
+      if (!res.ok) throw new Error((await res.json()).detail || 'Login failed');
+      const data = await res.json();
+      localStorage.setItem('auth_token', data.access_token);
+      localStorage.setItem('user_email', data.email);
       onLogin();
       navigate('upload');
-    } catch {
-      // Still proceed if backend is unreachable for demo
-      onLogin();
-      navigate('upload');
+    } catch (err) {
+      setError(err.message);
     } finally { setLoading(false); }
   }
 
@@ -530,7 +532,15 @@ function UploadPage({ navigate, setExtractionData }) {
       fd.append('loan_application', files.loan_application);
       fd.append('pay_stub', files.pay_stub);
       fd.append('credit_bureau', files.credit_bureau);
-      const res = await fetch(`${API}/upload`, { method: 'POST', body: fd });
+      const res = await fetch(`${API}/upload`, { 
+        method: 'POST', 
+        headers: { 'Authorization': `Bearer ${localStorage.getItem('auth_token')}` },
+        body: fd 
+      });
+      if (res.status === 401) {
+        localStorage.removeItem('auth_token');
+        return navigate('login');
+      }
       if (!res.ok) throw new Error((await res.json()).detail || 'Upload failed');
       const data = await res.json();
       setExtractionData(data);
@@ -647,10 +657,32 @@ function FeaturesPage({ navigate, extractionData, setPredictionData }) {
     }
     setLoading(true); setError('');
     try {
+      const exactFeatures = {
+        loan_amnt: Number(features.loan_amnt || 0),
+        term: String(features.term || '').trim(),
+        emp_length: String(features.emp_length || '').trim(),
+        home_ownership: String(features.home_ownership || '').trim(),
+        annual_inc: Number(features.annual_inc || 0),
+        purpose: String(features.purpose || '').trim(),
+        addr_state: String(features.addr_state || '').trim(),
+        dti: Number(features.dti || 0),
+        delinq_2yrs: Number(features.delinq_2yrs || 0),
+        inq_last_6mths: Number(features.inq_last_6mths || 0),
+        revol_util: Number(features.revol_util || 0),
+        total_acc: Number(features.total_acc || 0)
+      };
       const res = await fetch(`${API}/predict`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ features })
+        method: 'POST', 
+        headers: { 
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${localStorage.getItem('auth_token')}`
+        },
+        body: JSON.stringify({ features: exactFeatures })
       });
+      if (res.status === 401) {
+        localStorage.removeItem('auth_token');
+        return navigate('login');
+      }
       if (!res.ok) throw new Error((await res.json()).detail || 'Prediction failed');
       setPredictionData(await res.json());
       navigate('prediction');
@@ -692,7 +724,7 @@ function FeaturesPage({ navigate, extractionData, setPredictionData }) {
         {confidence_report && (
           <div className="grid grid-cols-3 gap-4 mb-6">
             {[
-              { label: 'Avg Confidence', val: `${Math.round((confidence_report.average_confidence || 0) * 100)}%`, color: 'indigo' },
+              { label: 'Avg Confidence', val: `${Math.round((Object.values(confidence_report).reduce((a, b) => a + b, 0) / (Object.keys(confidence_report).length || 1)) * 100)}%`, color: 'indigo' },
               { label: 'Missing Features', val: (missing_features || []).length, color: 'amber' },
               { label: 'Warnings', val: (warnings || []).length, color: 'rose' },
             ].map((stat) => (
@@ -803,12 +835,53 @@ function PredictionPage({ navigate, predictionData, extractionData, setExplanati
     if (predictionData._explanation) { setExplanationData(predictionData._explanation); navigate('explanations'); return; }
     setLoading(true); setError('');
     try {
+      const exactFeatures = {
+        loan_amnt: Number(extractionData.features.loan_amnt || 0),
+        term: String(extractionData.features.term || '').trim(),
+        emp_length: String(extractionData.features.emp_length || '').trim(),
+        home_ownership: String(extractionData.features.home_ownership || '').trim(),
+        annual_inc: Number(extractionData.features.annual_inc || 0),
+        purpose: String(extractionData.features.purpose || '').trim(),
+        addr_state: String(extractionData.features.addr_state || '').trim(),
+        dti: Number(extractionData.features.dti || 0),
+        delinq_2yrs: Number(extractionData.features.delinq_2yrs || 0),
+        inq_last_6mths: Number(extractionData.features.inq_last_6mths || 0),
+        revol_util: Number(extractionData.features.revol_util || 0),
+        total_acc: Number(extractionData.features.total_acc || 0)
+      };
       const res = await fetch(`${API}/explain`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ features: extractionData.features })
+        method: 'POST', 
+        headers: { 
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${localStorage.getItem('auth_token')}`
+        },
+        body: JSON.stringify({ features: exactFeatures })
       });
+      if (res.status === 401) {
+        localStorage.removeItem('auth_token');
+        return navigate('login');
+      }
       if (!res.ok) throw new Error((await res.json()).detail || 'Explanation failed');
-      setExplanationData(await res.json());
+      const data = await res.json();
+      setExplanationData(data);
+      
+      try {
+        await fetch(`${API}/history/save`, {
+          method: 'POST',
+          headers: { 
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${localStorage.getItem('auth_token')}`
+          },
+          body: JSON.stringify({ 
+            features: exactFeatures, 
+            prediction: data.prediction, 
+            explanation: { ...data, applicant_name: extractionData?.applicant_name } 
+          })
+        });
+      } catch (e) {
+        console.error("Failed to save history", e);
+      }
+      
       navigate('explanations');
     } catch (err) { setError(err.message); }
     finally { setLoading(false); }
@@ -915,9 +988,12 @@ function PredictionPage({ navigate, predictionData, extractionData, setExplanati
 function ExplanationsPage({ navigate, explanationData, predictionData }) {
   if (!explanationData) return <div className="p-12 text-center"><p>No explanation data. <button onClick={() => navigate('upload')} className="text-indigo-600 font-bold">Go back</button></p></div>;
 
-  const { base_probability, top_risk_factors = [], top_safe_factors = [], lime_weights = [], contributions = [], counterfactual } = explanationData;
-
-  const maxAbsContrib = contributions.length ? Math.max(...contributions.map(c => Math.abs(c.shap_value || 0))) : 1;
+  const { shap, lime, summary, counterfactual } = explanationData;
+  const waterfall = shap?.waterfall || [];
+  const baseValue = shap?.base_value || 0;
+  const limeWeights = lime?.lime_weights || [];
+  
+  const maxAbsContrib = waterfall.length ? Math.max(...waterfall.map(c => Math.abs(c.shap_value || 0))) : 1;
 
   return (
     <DashboardShell navigate={navigate} step={3}>
@@ -939,8 +1015,8 @@ function ExplanationsPage({ navigate, explanationData, predictionData }) {
         <div className="bg-white rounded-2xl border border-slate-200 p-5 mb-6 shadow-sm">
           <p className="text-sm text-slate-500 font-medium mb-1">Base (Population Average) Default Probability</p>
           <div className="flex items-baseline gap-3">
-            <p className="text-3xl font-extrabold text-slate-900">{Math.round((base_probability || 0) * 100)}%</p>
-            {predictionData && <p className="text-sm text-slate-500">→ Model predicted <strong>{Math.round(predictionData.probability * 100)}%</strong> for this applicant</p>}
+            <p className="text-3xl font-extrabold text-slate-900">{Math.round(baseValue * 100)}%</p>
+            {shap?.prediction && <p className="text-sm text-slate-500">→ Model predicted <strong>{Math.round(shap.prediction * 100)}%</strong> for this applicant</p>}
           </div>
         </div>
 
@@ -954,56 +1030,55 @@ function ExplanationsPage({ navigate, explanationData, predictionData }) {
             </div>
           </div>
 
-          {contributions.length > 0 ? (
+          {waterfall.length > 0 ? (
             <div className="p-6 space-y-3">
-              {contributions.map((c, i) => {
+              <div className="flex justify-between text-xs text-slate-400 font-bold mb-2 uppercase"><span>Feature</span><span>Base Value: {(baseValue * 100).toFixed(1)}%</span></div>
+              {waterfall.map((c, i) => {
                 const sv = c.shap_value || 0;
-                const isPositive = sv > 0;
+                const isRisk = c.direction === 'risk';
                 const barWidth = `${Math.abs(sv) / maxAbsContrib * 100}%`;
                 return (
                   <div key={i} className="flex items-center gap-3">
                     <span className="w-36 text-sm text-slate-600 font-medium truncate text-right shrink-0">{c.feature}</span>
                     <div className="flex-1 flex items-center gap-2">
                       <div className="flex-1 h-6 bg-slate-100 rounded-full overflow-hidden relative">
-                        <div className={`h-full rounded-full absolute ${isPositive ? 'right-1/2 bg-rose-400' : 'left-1/2 bg-emerald-400'}`} style={{ width: barWidth }} />
+                        <div className={`h-full rounded-full absolute ${isRisk ? 'right-1/2 bg-rose-400' : 'left-1/2 bg-emerald-400'}`} style={{ width: barWidth }} />
                         <div className="absolute left-1/2 top-0 h-full w-0.5 bg-slate-300" />
                       </div>
-                      <span className={`text-xs font-bold w-16 text-right ${isPositive ? 'text-rose-600' : 'text-emerald-600'}`}>
-                        {isPositive ? '+' : ''}{sv.toFixed(4)}
+                      <span className={`text-xs font-bold w-16 text-right ${isRisk ? 'text-rose-600' : 'text-emerald-600'}`}>
+                        {sv > 0 ? '+' : ''}{sv.toFixed(3)}
                       </span>
                     </div>
-                    <span className="w-20 text-xs text-slate-400 truncate">{typeof c.value === 'number' ? c.value.toFixed(2) : c.value}</span>
                   </div>
                 );
               })}
+              <div className="mt-2 text-right text-xs font-bold text-slate-600">Final Prediction: {((shap?.prediction || 0) * 100).toFixed(1)}%</div>
               <div className="pt-3 border-t border-slate-100 flex justify-between text-xs text-slate-400 font-medium px-1">
-                <span className="flex items-center gap-1"><TrendingDown className="h-3 w-3 text-emerald-500" /> ← Reduces risk (safe)</span>
-                <span className="flex items-center gap-1">Increases risk (risky) → <TrendingUp className="h-3 w-3 text-rose-500" /></span>
+                <span className="flex items-center gap-1"><TrendingDown className="h-3 w-3 text-emerald-500" /> &larr; Reduces risk (safe)</span>
+                <span className="flex items-center gap-1">Increases risk (risky) &rarr; <TrendingUp className="h-3 w-3 text-rose-500" /></span>
               </div>
             </div>
           ) : (
             <div className="p-6 grid md:grid-cols-2 gap-6">
-              {top_risk_factors.length > 0 && (
+              {summary?.top_risk_factors?.length > 0 && (
                 <div>
                   <h3 className="text-sm font-bold text-rose-600 mb-3 flex items-center gap-2"><TrendingUp className="h-4 w-4" /> Top Risk Factors</h3>
                   <div className="space-y-2">
-                    {top_risk_factors.map((f, i) => (
-                      <div key={i} className="flex items-center justify-between bg-rose-50 rounded-xl px-4 py-2.5 border border-rose-100">
-                        <span className="text-sm font-medium text-rose-800">{f.feature}</span>
-                        <span className="text-sm font-bold text-rose-600">{f.shap_value?.toFixed ? `+${f.shap_value.toFixed(4)}` : String(f.shap_value)}</span>
+                    {summary.top_risk_factors.map((text, i) => (
+                      <div key={i} className="flex items-center bg-rose-50 rounded-xl px-4 py-2.5 border border-rose-100">
+                        <span className="text-sm font-medium text-rose-800">{text}</span>
                       </div>
                     ))}
                   </div>
                 </div>
               )}
-              {top_safe_factors.length > 0 && (
+              {summary?.top_safe_factors?.length > 0 && (
                 <div>
                   <h3 className="text-sm font-bold text-emerald-600 mb-3 flex items-center gap-2"><TrendingDown className="h-4 w-4" /> Top Safe Factors</h3>
                   <div className="space-y-2">
-                    {top_safe_factors.map((f, i) => (
-                      <div key={i} className="flex items-center justify-between bg-emerald-50 rounded-xl px-4 py-2.5 border border-emerald-100">
-                        <span className="text-sm font-medium text-emerald-800">{f.feature}</span>
-                        <span className="text-sm font-bold text-emerald-600">{f.shap_value?.toFixed ? f.shap_value.toFixed(4) : String(f.shap_value)}</span>
+                    {summary.top_safe_factors.map((text, i) => (
+                      <div key={i} className="flex items-center bg-emerald-50 rounded-xl px-4 py-2.5 border border-emerald-100">
+                        <span className="text-sm font-medium text-emerald-800">{text}</span>
                       </div>
                     ))}
                   </div>
@@ -1014,30 +1089,33 @@ function ExplanationsPage({ navigate, explanationData, predictionData }) {
         </div>
 
         {/* LIME Section */}
-        {lime_weights.length > 0 && (
+        {limeWeights.length > 0 && (
           <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden mb-6">
-            <div className="px-6 py-4 border-b border-slate-100 flex items-center gap-3">
-              <div className="h-9 w-9 bg-emerald-100 rounded-xl flex items-center justify-center"><FileSearch className="h-5 w-5 text-emerald-600" /></div>
-              <div>
-                <h2 className="font-bold text-slate-900">LIME — Local Surrogate Model</h2>
-                <p className="text-xs text-slate-500">Local Interpretable Model-agnostic Explanations — local linear approximation</p>
+            <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="h-9 w-9 bg-emerald-100 rounded-xl flex items-center justify-center"><FileSearch className="h-5 w-5 text-emerald-600" /></div>
+                <div>
+                  <h2 className="font-bold text-slate-900">LIME — Local Surrogate Model</h2>
+                  <p className="text-xs text-slate-500">Local Interpretable Model-agnostic Explanations — local linear approximation</p>
+                </div>
               </div>
+              {lime?.local_r2 && <div className="text-sm font-bold text-slate-500 bg-slate-100 px-3 py-1 rounded-full">Local model fit: {Math.round(lime.local_r2 * 100)}%</div>}
             </div>
             <div className="p-6 space-y-3">
-              {lime_weights.map((lw, i) => {
+              {limeWeights.slice(0, 8).map((lw, i) => {
                 const w = lw.weight || 0;
-                const isPos = w > 0;
-                const maxW = Math.max(...lime_weights.map(x => Math.abs(x.weight || 0)));
+                const isRisk = lw.direction === 'risk';
+                const maxW = Math.max(...limeWeights.map(x => Math.abs(x.weight || 0)));
                 return (
                   <div key={i} className="flex items-center gap-3">
-                    <span className="w-44 text-sm text-slate-600 font-medium truncate text-right shrink-0">{lw.feature_condition || lw.feature}</span>
+                    <span className="w-44 text-sm text-slate-600 font-medium truncate text-right shrink-0">{lw.condition || lw.feature}</span>
                     <div className="flex-1 flex items-center gap-2">
                       <div className="flex-1 h-6 bg-slate-100 rounded-full overflow-hidden relative">
-                        <div className={`h-full rounded-full absolute ${isPos ? 'right-1/2 bg-rose-400' : 'left-1/2 bg-emerald-400'}`} style={{ width: `${(Math.abs(w) / maxW) * 100}%` }} />
+                        <div className={`h-full rounded-full absolute ${isRisk ? 'right-1/2 bg-rose-400' : 'left-1/2 bg-emerald-400'}`} style={{ width: `${(Math.abs(w) / maxW) * 100}%` }} />
                         <div className="absolute left-1/2 top-0 h-full w-0.5 bg-slate-300" />
                       </div>
-                      <span className={`text-xs font-bold w-16 text-right ${isPos ? 'text-rose-600' : 'text-emerald-600'}`}>
-                        {isPos ? '+' : ''}{w.toFixed(4)}
+                      <span className={`text-xs font-bold w-16 text-right ${isRisk ? 'text-rose-600' : 'text-emerald-600'}`}>
+                        {w > 0 ? '+' : ''}{w.toFixed(4)}
                       </span>
                     </div>
                   </div>
@@ -1101,7 +1179,9 @@ function DashboardShell({ children, navigate, step }) {
     { label: 'Features', page: 'features', step: 1, icon: FileSearch },
     { label: 'Prediction', page: 'prediction', step: 2, icon: BarChart2 },
     { label: 'Explanations', page: 'explanations', step: 3, icon: Eye },
+    { label: 'Previous Explanations', page: 'history', step: 4, icon: FileText },
   ];
+  const userEmail = localStorage.getItem('user_email');
   return (
     <div className="min-h-screen bg-slate-50">
       {/* Top nav */}
@@ -1118,14 +1198,79 @@ function DashboardShell({ children, navigate, step }) {
                 </button>
               ))}
             </div>
-            <button onClick={() => navigate('landing')} className="text-sm font-bold text-slate-500 hover:text-slate-700 transition-colors flex items-center gap-1">
-              <ArrowLeft className="h-4 w-4" /> Home
-            </button>
+            <div className="flex items-center gap-4">
+              {userEmail && <span className="text-sm font-bold text-indigo-600">{userEmail}</span>}
+              <button onClick={() => { localStorage.removeItem('auth_token'); navigate('landing'); }} className="text-sm font-bold text-slate-500 hover:text-slate-700 transition-colors flex items-center gap-1">
+                <Lock className="h-4 w-4" /> Logout
+              </button>
+            </div>
           </div>
         </div>
       </div>
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">{children}</main>
     </div>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────
+// PAGE 8: PREVIOUS EXPLANATIONS (HISTORY)
+// ─────────────────────────────────────────────────────────────────
+function HistoryPage({ navigate, setExplanationData, setPredictionData }) {
+  const [history, setHistory] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    fetch(`${API}/history`, {
+      headers: { 'Authorization': `Bearer ${localStorage.getItem('auth_token')}` }
+    })
+      .then(r => { if (!r.ok) { if(r.status === 401) navigate('login'); else throw new Error('Failed to load history'); } return r.json(); })
+      .then(data => setHistory(data.history || []))
+      .catch(e => setError(e.message))
+      .finally(() => setLoading(false));
+  }, []);
+
+  function handleOpen(item) {
+    setPredictionData(item.prediction);
+    setExplanationData(item.explanation);
+    navigate('explanations');
+  }
+
+  return (
+    <DashboardShell navigate={navigate} step={4}>
+      <div className="max-w-4xl mx-auto">
+        <h1 className="text-2xl font-extrabold text-slate-900 mb-2">Previous Explanations</h1>
+        <p className="text-slate-600 mb-8">View your past credit risk assessments and AI explanations.</p>
+        
+        {loading ? <div className="p-12 text-center text-slate-500"><Loader2 className="h-8 w-8 animate-spin mx-auto mb-2" /> Loading records...</div> :
+         error ? <div className="p-4 bg-rose-50 border border-rose-200 rounded-xl text-rose-700">{error}</div> :
+         history.length === 0 ? <div className="p-12 text-center bg-white rounded-2xl border border-slate-200">No past records found.</div> :
+         <div className="grid gap-4">
+           {history.map(item => {
+             const pred = item.prediction || {};
+             const isHigh = pred.risk_band === 'HIGH';
+             const dt = new Date(item.created_at).toLocaleString();
+             const appName = item.explanation?.applicant_name;
+             const heading = appName ? `${appName} - Report` : `Report run on ${dt}`;
+             const subtext = appName ? dt : "";
+
+             return (
+               <div key={item.id} onClick={() => handleOpen(item)} className="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 hover:border-indigo-300 hover:shadow-md transition-all cursor-pointer flex items-center justify-between">
+                 <div>
+                   <p className="text-sm font-bold text-indigo-900 mb-1">{heading} <span className="text-xs font-normal text-slate-400 ml-2">{subtext}</span></p>
+                   <div className="flex items-center gap-3 mb-2">
+                     <span className={`px-2.5 py-1 rounded-md text-xs font-bold ${isHigh ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'}`}>{pred.risk_band} RISK</span>
+                     <span className="font-bold text-slate-900">{Math.round((pred.probability || 0) * 100)}% Default Prob.</span>
+                   </div>
+                   {item.summary?.top_risk_factors?.length > 0 && <p className="text-sm text-slate-600 truncate max-w-lg">Top risk factor: {item.summary.top_risk_factors[0]?.feature || item.summary.top_risk_factors[0]}</p>}
+                 </div>
+                 <ChevronRight className="h-5 w-5 text-slate-400" />
+               </div>
+             );
+           })}
+         </div>}
+      </div>
+    </DashboardShell>
   );
 }
 
@@ -1140,7 +1285,7 @@ export default function App() {
   const [explanationData, setExplanationData] = useState(null);
 
   function navigate(p) {
-    if (['upload', 'features', 'prediction', 'explanations'].includes(p) && !isLoggedIn) { setPage('login'); return; }
+    if (['upload', 'features', 'prediction', 'explanations', 'history'].includes(p) && !isLoggedIn) { setPage('login'); return; }
     setPage(p);
     window.scrollTo(0, 0);
   }
@@ -1152,5 +1297,6 @@ export default function App() {
   if (page === 'features') return <FeaturesPage navigate={navigate} extractionData={extractionData} setPredictionData={setPredictionData} />;
   if (page === 'prediction') return <PredictionPage navigate={navigate} predictionData={predictionData} extractionData={extractionData} setExplanationData={setExplanationData} />;
   if (page === 'explanations') return <ExplanationsPage navigate={navigate} explanationData={explanationData} predictionData={predictionData} />;
+  if (page === 'history') return <HistoryPage navigate={navigate} setExplanationData={setExplanationData} setPredictionData={setPredictionData} />;
   return <LandingPage navigate={navigate} />;
 }
